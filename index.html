@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live FIRE Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+            background: #f8f9fa;
+            padding: 15px;
+            font-size: 11px;
+            color: #333;
+        }
+        
+        .dashboard-container {
+            max-width: 1300px;
+            margin: 0 auto;
+            background: white;
+            border: 1px solid #d1d5db;
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            grid-template-rows: auto 1fr;
+            height: calc(100vh - 30px);
+            overflow: hidden;
+        }
+        
+        .header {
+            grid-column: 1 / -1;
+            background: #4472c4;
+            color: white;
+            padding: 12px 20px;
+            border-bottom: 2px solid #2e5bb8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 {
+            font-size: 16px;
+            font-weight: 600;
+            margin: 0;
+        }
+        
+        .header p {
+            font-size: 11px;
+            margin: 2px 0 0 0;
+            opacity: 0.9;
+        }
+        
+        .refresh-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 10px;
+            transition: background 0.3s;
+        }
+        
+        .refresh-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        
+        .loading {
+            background: #ffc000 !important;
+            cursor: not-allowed;
+        }
+        
+        .sidebar {
+            background: #f8f9fa;
+            border-right: 1px solid #d1d5db;
+            padding: 15px;
+            overflow-y: auto;
+        }
+        
+        .main-content {
+            padding: 15px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto 1fr auto;
+            gap: 15px;
+            overflow: hidden;
+        }
+        
+        .connection-status {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            padding: 8px 12px;
+            border-radius: 3px;
+            font-size: 10px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .connection-status.error {
+            background: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        
+        .connection-status.warning {
+            background: #fff3cd;
+            border-color: #ffeaa7;
+            color: #856404;
+        }
+        
+        .kpi-section {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 10px;
+        }
+        
+        .kpi-card {
+            background: white;
+            border: 1px solid #d1d5db;
+            padding: 10px;
+            text-align: center;
+            position: relative;
+        }
+        
+        .kpi-card.status-good {
+            border-left: 3px solid #70ad47;
+            background: #f2f9f2;
+        }
+        
+        .kpi-card.status-warning {
+            border-left: 3px solid #ffc000;
+            background: #fffdf2;
+        }
+        
+        .kpi-card.status-bad {
+            border-left: 3px solid #e74c3c;
+            background: #fdf2f2;
+        }
+        
+        .kpi-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 2px;
+        }
+        
+        .kpi-label {
+            font-size: 9px;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+        }
+        
+        .kpi-variance {
+            font-size: 8px;
+            font-weight: 600;
+        }
+        
+        .variance-positive {
+            color: #70ad47;
+        }
+        
+        .variance-negative {
+            color: #e74c3c;
+        }
+        
+        .chart-container {
+            background: white;
+            border: 1px solid #d1d5db;
+            padding: 10px;
+            position: relative;
+        }
+        
+        .chart-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            text-align: center;
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 5px;
+        }
+        
+        .summary-section {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 10px;
+            height: 120px;
+        }
+        
+        .data-table {
+            background: white;
+            border: 1px solid #d1d5db;
+            overflow: hidden;
+        }
+        
+        .table-header {
+            background: #4472c4;
+            color: white;
+            padding: 5px 8px;
+            font-size: 10px;
+            font-weight: 600;
+            text-align: center;
+        }
+        
+        .table-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            border-bottom: 1px solid #e5e7eb;
+            font-size: 9px;
+        }
+        
+        .table-cell {
+            padding: 4px 6px;
+            border-right: 1px solid #e5e7eb;
+            text-align: right;
+        }
+        
+        .table-cell:first-child {
+            text-align: left;
+        }
+        
+        .table-cell.positive {
+            color: #70ad47;
+            font-weight: 600;
+        }
+        
+        .table-cell.negative {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+        
+        .sidebar-section {
+            background: white;
+            border: 1px solid #d1d5db;
+            margin-bottom: 10px;
+            border-radius: 2px;
+        }
+        
+        .sidebar-header {
+            background: #4472c4;
+            color: white;
+            padding: 6px 10px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+        
+        .sidebar-content {
+            padding: 8px 10px;
+        }
+        
+        .milestone {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 3px 0;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 9px;
+        }
+        
+        .milestone:last-child {
+            border-bottom: none;
+        }
+        
+        .milestone-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        .milestone-status.completed {
+            background: #70ad47;
+        }
+        
+        .milestone-status.pending {
+            background: #ffc000;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background: #e5e7eb;
+            border: 1px solid #d1d5db;
+            margin: 3px 0;
+            position: relative;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: #70ad47;
+            transition: width 0.3s ease;
+        }
+        
+        .progress-text {
+            position: absolute;
+            top: 0;
+            left: 3px;
+            font-size: 8px;
+            line-height: 12px;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        canvas {
+            max-height: 180px !important;
+        }
+        
+        .quick-setup {
+            background: #e3f2fd;
+            border: 1px solid #bbdefb;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 3px;
+        }
+        
+        .auto-connect-btn {
+            background: #4472c4;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            font-size: 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 5px;
+        }
+        
+        .auto-connect-btn:hover {
+            background: #365aa0;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="header">
+            <div>
+                <h1>🎯 Live FIRE Dashboard</h1>
+                <p id="lastUpdate">Ready to connect to Google Sheets</p>
+            </div>
+            <button class="refresh-btn" onclick="refreshData()" id="refreshBtn">
+                🔄 Refresh Data
+            </button>
+        </div>
+        
+        <div class="sidebar">
+            <div class="quick-setup">
+                <div style="font-size: 10px; font-weight: 600; margin-bottom: 5px;">🚀 Quick Setup</div>
+                <div style="font-size: 9px; margin-bottom: 8px;">Your credentials are pre-configured! Just click to connect:</div>
+                <button class="auto-connect-btn" onclick="autoConnect()">📊 Connect to Your FIRE Sheet</button>
+            </div>
+            
+            <div class="connection-status" id="connectionStatus">
+                ⚡ Click "Connect to Your FIRE Sheet" to start
+            </div>
+            
+            <div class="sidebar-section">
+                <div class="sidebar-header">🎯 Key Milestones</div>
+                <div class="sidebar-content" id="milestonesContent">
+                    <div class="milestone">
+                        <div style="display: flex; align-items: center;">
+                            <div class="milestone-status completed"></div>
+                            <span>₹75L (Age 29)</span>
+                        </div>
+                        <span style="color: #70ad47;">✓</span>
+                    </div>
+                    <div class="milestone">
+                        <div style="display: flex; align-items: center;">
+                            <div class="milestone-status pending"></div>
+                            <span>₹1Cr (Age 32)</span>
+                        </div>
+                        <span id="milestone1cr">--</span>
+                    </div>
+                    <div class="milestone">
+                        <div style="display: flex; align-items: center;">
+                            <div class="milestone-status pending"></div>
+                            <span>₹2Cr (Age 35)</span>
+                        </div>
+                        <span id="milestone2cr">--</span>
+                    </div>
+                    <div class="milestone">
+                        <div style="display: flex; align-items: center;">
+                            <div class="milestone-status pending"></div>
+                            <span>₹3.2Cr (Age 40)</span>
+                        </div>
+                        <span id="milestonefire">--</span>
+                    </div>
+                    
+                    <div style="margin-top: 10px;">
+                        <div style="font-size: 9px; color: #666; margin-bottom: 3px;">Progress to FIRE</div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="fireProgress" style="width: 0%"></div>
+                            <div class="progress-text" id="fireProgressText">0%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="sidebar-section">
+                <div class="sidebar-header">📊 Live Data Summary</div>
+                <div class="sidebar-content" id="dataSummary">
+                    <div style="font-size: 9px;">
+                        <strong>Data Source:</strong><br>
+                        <span id="dataSource">Not connected</span><br><br>
+                        <strong>Last Update:</strong><br>
+                        <span id="lastRowDate">--</span><br><br>
+                        <strong>Auto Refresh:</strong><br>
+                        Every 30 seconds
+                    </div>
+                </div>
+            </div>
+            
+            <div class="sidebar-section">
+                <div class="sidebar-header">💡 Performance Insights</div>
+                <div class="sidebar-content" id="insights">
+                    <div style="font-size: 9px; color: #666;">
+                        Connect to see live insights about your FIRE progress...
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="kpi-section">
+                <div class="kpi-card status-good">
+                    <div class="kpi-label">Current Net Worth</div>
+                    <div class="kpi-value" id="currentNetWorth">--</div>
+                    <div class="kpi-variance" id="netWorthVariance">Connecting...</div>
+                </div>
+                <div class="kpi-card status-good">
+                    <div class="kpi-label">Monthly Investment</div>
+                    <div class="kpi-value" id="monthlyInvestment">--</div>
+                    <div class="kpi-variance" id="investmentVariance">Connecting...</div>
+                </div>
+                <div class="kpi-card status-good">
+                    <div class="kpi-label">Interest Earned</div>
+                    <div class="kpi-value" id="interestEarned">--</div>
+                    <div class="kpi-variance" id="interestVariance">Connecting...</div>
+                </div>
+                <div class="kpi-card status-good">
+                    <div class="kpi-label">FIRE Timeline</div>
+                    <div class="kpi-value" id="fireTimeline">--</div>
+                    <div class="kpi-variance" id="timelineVariance">Connecting...</div>
+                </div>
+                <div class="kpi-card status-warning">
+                    <div class="kpi-label">Monthly Growth</div>
+                    <div class="kpi-value" id="monthlyGrowth">--</div>
+                    <div class="kpi-variance" id="growthVariance">Connecting...</div>
+                </div>
+                <div class="kpi-card status-good">
+                    <div class="kpi-label">Target Progress</div>
+                    <div class="kpi-value" id="targetProgress">--</div>
+                    <div class="kpi-variance" id="progressVariance">Connecting...</div>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Live Wealth Growth (Actual vs Projected)</div>
+                <canvas id="mainChart" width="400" height="180"></canvas>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Monthly Performance Tracking</div>
+                <canvas id="performanceChart" width="400" height="180"></canvas>
+            </div>
+            
+            <div class="summary-section">
+                <div class="data-table">
+                    <div class="table-header">Live Data Feed (Recent Months)</div>
+                    <div class="table-row" style="background: #f8f9fa;">
+                        <div class="table-cell"><strong>Date</strong></div>
+                        <div class="table-cell"><strong>Balance</strong></div>
+                        <div class="table-cell"><strong>Investment</strong></div>
+                        <div class="table-cell"><strong>Interest</strong></div>
+                    </div>
+                    <div id="dataTableBody">
+                        <div class="table-row">
+                            <div class="table-cell" style="grid-column: 1 / -1; text-align: center; color: #666;">Click "Connect to Your FIRE Sheet" to load data</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">Investment Consistency</div>
+                    <canvas id="consistencyChart" width="200" height="100"></canvas>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">Growth Rate Tracking</div>
+                    <canvas id="growthChart" width="200" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Pre-configured credentials
+        const SHEET_ID = '1MEN_35o-de2juXDwlV-cNXAmMjMaYC07GkpUDgrQFgo';
+        const API_KEY = 'AIzaSyAor1m0uImLhb15imdGMKBANQtDYOLw0R4';
+        const SHEET_RANGE = 'Sheet1!A1:O200';
+        
+        // Global data storage
+        let sheetData = [];
+        let charts = {};
+        let autoRefreshInterval;
+        
+        // Auto-connect function
+        function autoConnect() {
+            console.log('🔄 Starting connection to Google Sheets...');
+            updateConnectionStatus('🔄 Connecting to your Google Sheet...', 'warning');
+            fetchSheetData();
+            
+            // Start auto-refresh every 30 seconds
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+            }
+            autoRefreshInterval = setInterval(fetchSheetData, 30000);
+        }
+        
+        // Update connection status
+        function updateConnectionStatus(message, type = 'success') {
+            const statusEl = document.getElementById('connectionStatus');
+            statusEl.textContent = message;
+            statusEl.className = `connection-status ${type === 'error' ? 'error' : type === 'warning' ? 'warning' : ''}`;
+        }
+        
+        // Fetch data from Google Sheets
+        async function fetchSheetData() {
+            console.log('📡 Fetching data from Google Sheets...');
+            const refreshBtn = document.getElementById('refreshBtn');
+            refreshBtn.textContent = '⏳ Loading...';
+            refreshBtn.classList.add('loading');
+            
+            try {
+                const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${SHEET_RANGE}?key=${API_KEY}`;
+                console.log('🌐 API URL:', url);
+                
+                const response = await fetch(url);
+                console.log('📋 Response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                sheetData = data.values || [];
+                console.log('✅ Data received:', sheetData.length, 'rows');
+                
+                if (sheetData.length === 0) {
+                    throw new Error('No data found in the specified range');
+                }
+                
+                updateConnectionStatus('✅ Live connection active - Auto-refreshing every 30s', 'success');
+                updateDashboard();
+                
+                // Update last refresh time
+                document.getElementById('lastUpdate').textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+                
+            } catch (error) {
+                console.error('❌ Error fetching sheet data:', error);
+                updateConnectionStatus(`❌ Connection Error: ${error.message}`, 'error');
+            } finally {
+                refreshBtn.textContent = '🔄 Refresh Data';
+                refreshBtn.classList.remove('loading');
+            }
+        }
+        
+        // Manual refresh
+        function refreshData() {
+            console.log('🔄 Manual refresh triggered');
+            fetchSheetData();
+        }
+        
+        // Parse sheet data and update dashboard
+        function updateDashboard() {
+            console.log('📊 Updating dashboard with new data...');
+            if (sheetData.length < 2) return;
+            
+            const headers = sheetData[0];
+            const dataRows = sheetData.slice(1).filter(row => row && row[0]); // Filter out empty rows
+            
+            if (dataRows.length === 0) return;
+            
+            // Find the latest data row
+            const latestRow = dataRows[dataRows.length - 1];
+            console.log('📈 Latest row data:', latestRow);
+            
+            // Update data source info
+            document.getElementById('dataSource').textContent = `Connected (${dataRows.length} records)`;
+            
+            if (latestRow[0]) {
+                const lastDate = new Date(latestRow[0]);
+                document.getElementById('lastRowDate').textContent = lastDate.toLocaleDateString();
+            }
+            
+            // Update KPIs
+            updateKPIs(latestRow, dataRows);
+            
+            // Update charts
+            updateCharts(dataRows);
+            
+            // Update data table
+            updateDataTable(dataRows.slice(-6)); // Last 6 months
+            
+            // Update insights
+            updateInsights(dataRows);
+            
+            console.log('✅ Dashboard updated successfully!');
+        }
+        
+        // Update KPI cards
+        function updateKPIs(latestRow, dataRows) {
+            // Parse values from your sheet structure
+            const currentBalance = parseFloat(latestRow[7]) || 0; // Ending Balance (column H)
+            const investment = parseFloat(latestRow[4]) || 0; // Investments (column E)
+            const interest = parseFloat(latestRow[3]) || 0; // Interest (column D)
+            const projectedBalance = parseFloat(latestRow[8]) || currentBalance; // PV (column I)
+            
+            console.log('💰 Current Balance:', currentBalance, 'Investment:', investment, 'Interest:', interest);
+            
+            // Update display values
+            document.getElementById('currentNetWorth').textContent = `₹${(currentBalance/100000).toFixed(1)}L`;
+            document.getElementById('monthlyInvestment').textContent = `₹${(investment/100000).toFixed(1)}L`;
+            document.getElementById('interestEarned').textContent = `₹${(interest/1000).toFixed(0)}K`;
+            
+            // Calculate variance vs projected
+            const variance = currentBalance - projectedBalance;
+            const variancePercent = projectedBalance ? ((variance / projectedBalance) * 100).toFixed(1) : 0;
+            
+            if (variance > 0) {
+                document.getElementById('netWorthVariance').textContent = `+₹${(variance/100000).toFixed(1)}L ahead`;
+                document.getElementById('netWorthVariance').className = 'kpi-variance variance-positive';
+            } else if (variance < 0) {
+                document.getElementById('netWorthVariance').textContent = `₹${Math.abs(variance/100000).toFixed(1)}L behind`;
+                document.getElementById('netWorthVariance').className = 'kpi-variance variance-negative';
+            } else {
+                document.getElementById('netWorthVariance').textContent = 'On track';
+                document.getElementById('netWorthVariance').className = 'kpi-variance';
+            }
+            
+            // Calculate progress towards FIRE
+            const fireTarget = 32000000; // 3.2 Cr
+            const progress = (currentBalance / fireTarget * 100).toFixed(1);
+            document.getElementById('targetProgress').textContent = `${progress}%`;
+            
+            // Update progress bar
+            document.getElementById('fireProgress').style.width = `${Math.min(progress, 100)}%`;
+            document.getElementById('fireProgressText').textContent = `${progress}%`;
+            
+            // Update milestones
+            const milestone1cr = Math.min((currentBalance/10000000*100), 100).toFixed(1);
+            const milestone2cr = Math.min((currentBalance/20000000*100), 100).toFixed(1);
+            
+            document.getElementById('milestone1cr').textContent = `${milestone1cr}%`;
+            document.getElementById('milestone2cr').textContent = `${milestone2cr}%`;
+            document.getElementById('milestonefire').textContent = `${progress}%`;
+            
+            // Calculate growth metrics
+            if (dataRows.length >= 2) {
+                const prevBalance = parseFloat(dataRows[dataRows.length-2][7]) || currentBalance;
+                const monthlyGrowthAmt = currentBalance - prevBalance;
+                const monthlyGrowthPercent = prevBalance ? ((monthlyGrowthAmt / prevBalance) * 100).toFixed(1) : 0;
+                
+                document.getElementById('monthlyGrowth').textContent = `${monthlyGrowthPercent}%`;
+                document.getElementById('growthVariance').textContent = `₹${(monthlyGrowthAmt/100000).toFixed(1)}L`;
+                
+                // Estimate timeline
+                const avgMonthlyGrowthRate = monthlyGrowthPercent / 100;
+                if (avgMonthlyGrowthRate > 0) {
+                    const monthsToFire = Math.log(fireTarget/currentBalance) / Math.log(1 + avgMonthlyGrowthRate);
+                    const yearsToFire = (monthsToFire / 12).toFixed(1);
+                    document.getElementById('fireTimeline').textContent = `${yearsToFire} years`;
+                    
+                    const targetAge = 40;
+                    const currentAge = 29 + (dataRows.length / 12); // Approximate
+                    const ageAtFire = currentAge + parseFloat(yearsToFire);
+                    
+                    if (ageAtFire < targetAge) {
+                        document.getElementById('timelineVariance').textContent = `${(targetAge - ageAtFire).toFixed(1)} years early`;
+                        document.getElementById('timelineVariance').className = 'kpi-variance variance-positive';
+                    } else if (ageAtFire > targetAge) {
+                        document.getElementById('timelineVariance').textContent = `${(ageAtFire - targetAge).toFixed(1)} years late`;
+                        document.getElementById('timelineVariance').className = 'kpi-variance variance-negative';
+                    } else {
+                        document.getElementById('timelineVariance').textContent = 'On target';
+                        document.getElementById('timelineVariance').className = 'kpi-variance';
+                    }
+                }
+            }
+        }
+        
+        // Update charts
+        function updateCharts(dataRows) {
+            const last12Months = dataRows.slice(-12);
+            const labels = last12Months.map(row => {
+                const date = new Date(row[0]);
+                return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+            });
+            
+            const actualData = last12Months.map(row => parseFloat(row[7]) / 100000); // Ending Balance
+            const projectedData = last12Months.map(row => parseFloat(row[8]) / 100000); // PV
+            const investments = last12Months.map(row => parseFloat(row[4]) / 100000); // Investments
+            const interests = last12Months.map(row => parseFloat(row[3]) / 100000); // Interest
+            
+            updateMainChart(labels, actualData, projectedData);
+            updatePerformanceChart(labels, investments, interests);
+            updateConsistencyChart(investments);
+            updateGrowthChart(actualData);
+        }
+        
+        // Main wealth chart
+        function updateMainChart(labels, actualData, projectedData) {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            
+            if (charts.main) {
+                charts.main.data.labels = labels;
+                charts.main.data.datasets[0].data = actualData;
+                charts.main.data.datasets[1].data = projectedData;
+                charts.main.update();
+            } else {
+                charts.main = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Actual',
+                            data: actualData,
+                            borderColor: '#70ad47',
+                            backgroundColor: 'rgba(112, 173, 71, 0.1)',
+                            borderWidth: 2,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#70ad47'
+                        }, {
+                            label: 'Projected',
+                            data: projectedData,
+                            borderColor: '#4472c4',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            borderDash: [3, 3],
+                            pointRadius: 2,
+                            pointBackgroundColor: '#4472c4'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: { font: { size: 9 }, usePointStyle: true }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                ticks: { font: { size: 8 } },
+                                title: { display: true, text: '₹ Lakhs', font: { size: 9 } }
+                            },
+                            x: { ticks: { font: { size: 8 } } }
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Performance chart
+        function updatePerformanceChart(labels, investments, interests) {
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+            
+            if (charts.performance) {
+                charts.performance.data.labels = labels;
+                charts.performance.data.datasets[0].data = investments;
+                charts.performance.data.datasets[1].data = interests;
+                charts.performance.update();
+            } else {
+                charts.performance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Investment',
+                            data: investments,
+                            backgroundColor: '#4472c4',
+                            borderWidth: 0
+                        }, {
+                            label: 'Interest',
+                            data: interests,
+                            backgroundColor: '#70ad47',
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: { font: { size: 9 } }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { font: { size: 8 } },
+                                title: { display: true, text: '₹ Lakhs', font: { size: 9 } }
+                            },
+                            x: { ticks: { font: { size: 8 } } }
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Consistency chart
+        function updateConsistencyChart(investments) {
+            const ctx = document.getElementById('consistencyChart').getContext('2d');
+            const avgInvestment = investments.reduce((a, b) => a + b, 0) / investments.length;
+            const consistency = investments.map(inv => Math.abs(inv - avgInvestment) < avgInvestment * 0.2 ? 1 : 0);
+            const consistencyScore = (consistency.reduce((a, b) => a + b, 0) / consistency.length * 100).toFixed(0);
+            
+            if (charts.consistency) {
+                charts.consistency.data.datasets[0].data = [consistencyScore, 100 - consistencyScore];
+                charts.consistency.update();
+            } else {
+                charts.consistency = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Consistent', 'Variable'],
+                        datasets: [{
+                            data: [consistencyScore, 100 - consistencyScore],
+                            backgroundColor: ['#70ad47', '#e5e7eb'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { font: { size: 8 } }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Growth chart
+        function updateGrowthChart(actualData) {
+            const ctx = document.getElementById('growthChart').getContext('2d');
+            const growthRates = [];
+            
+            for (let i = 1; i < actualData.length; i++) {
+                const growth = ((actualData[i] - actualData[i-1]) / actualData[i-1] * 100);
+                growthRates.push(growth);
+            }
+            
+            const labels = Array.from({length: growthRates.length}, (_, i) => `M${i+1}`);
+            
+            if (charts.growth) {
+                charts.growth.data.labels = labels;
+                charts.growth.data.datasets[0].data = growthRates;
+                charts.growth.update();
+            } else {
+                charts.growth = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Growth %',
+                            data: growthRates,
+                            borderColor: '#ffc000',
+                            backgroundColor: 'rgba(255, 192, 0, 0.1)',
+                            borderWidth: 2,
+                            pointRadius: 2,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { font: { size: 8 } },
+                                title: { display: true, text: '%', font: { size: 9 } }
+                            },
+                            x: { ticks: { font: { size: 8 } } }
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Update data table
+        function updateDataTable(recentRows) {
+            const tableBody = document.getElementById('dataTableBody');
+            tableBody.innerHTML = '';
+            
+            recentRows.slice(-6).forEach(row => {
+                const date = new Date(row[0]);
+                const balance = parseFloat(row[7]) || 0;
+                const investment = parseFloat(row[4]) || 0;
+                const interest = parseFloat(row[3]) || 0;
+                
+                const tableRow = document.createElement('div');
+                tableRow.className = 'table-row';
+                tableRow.innerHTML = `
+                    <div class="table-cell">${date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })}</div>
+                    <div class="table-cell">₹${(balance/100000).toFixed(1)}L</div>
+                    <div class="table-cell">₹${(investment/100000).toFixed(1)}L</div>
+                    <div class="table-cell positive">₹${(interest/1000).toFixed(0)}K</div>
+                `;
+                tableBody.appendChild(tableRow);
+            });
+        }
+        
+        // Update insights
+        function updateInsights(dataRows) {
+            const insightsEl = document.getElementById('insights');
+            const latestRow = dataRows[dataRows.length - 1];
+            const currentBalance = parseFloat(latestRow[7]) || 0;
+            const projectedBalance = parseFloat(latestRow[8]) || currentBalance;
+            const variance = currentBalance - projectedBalance;
+            
+            let insights = '';
+            
+            if (variance > 0) {
+                insights += '<div style="color: #70ad47; font-size: 9px; margin-bottom: 5px;">✓ Ahead of target by ₹' + (variance/100000).toFixed(1) + 'L</div>';
+            } else if (variance < 0) {
+                insights += '<div style="color: #e74c3c; font-size: 9px; margin-bottom: 5px;">⚠ Behind target by ₹' + Math.abs(variance/100000).toFixed(1) + 'L</div>';
+            }
+            
+            // Monthly investment consistency
+            const recentInvestments = dataRows.slice(-3).map(row => parseFloat(row[4]) || 0);
+            const avgInvestment = recentInvestments.reduce((a, b) => a + b, 0) / recentInvestments.length;
+            const isConsistent = recentInvestments.every(inv => Math.abs(inv - avgInvestment) < avgInvestment * 0.2);
+            
+            if (isConsistent) {
+                insights += '<div style="color: #70ad47; font-size: 9px; margin-bottom: 5px;">✓ Investment discipline maintained</div>';
+            } else {
+                insights += '<div style="color: #ffc000; font-size: 9px; margin-bottom: 5px;">⚠ Investment amounts varying</div>';
+            }
+            
+            // Progress rate
+            const fireTarget = 32000000;
+            const progress = currentBalance / fireTarget;
+            const monthsElapsed = dataRows.length;
+            const progressRate = progress / monthsElapsed;
+            const estimatedMonthsToFire = (1 - progress) / progressRate;
+            
+            if (estimatedMonthsToFire < 132) { // Less than 11 years
+                insights += '<div style="color: #70ad47; font-size: 9px;">✓ On track for early retirement</div>';
+            } else {
+                insights += '<div style="color: #ffc000; font-size: 9px;">⚠ May need to increase savings rate</div>';
+            }
+            
+            insightsEl.innerHTML = insights || '<div style="color: #666; font-size: 9px;">Analyzing performance...</div>';
+        }
+        
+        // Initialize the dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Dashboard loaded and ready!');
+            // Auto-connect when page loads (optional)
+            // setTimeout(() => { autoConnect(); }, 2000);
+        });
+        
+        // Test function for debugging
+        function testConnection() {
+            console.log('🧪 Testing API connection...');
+            fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Sheet1!A1:E5?key=${API_KEY}`)
+                .then(response => response.json())
+                .then(data => console.log('🎯 Test result:', data))
+                .catch(error => console.error('❌ Test failed:', error));
+        }
+    </script>
+</body>
+</html>
